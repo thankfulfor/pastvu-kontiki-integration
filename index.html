@@ -33,12 +33,12 @@
             <h2 id="year-filter-title">Годы постройки зданий</h2>
             <div class="year-values">
               <span id="year-from-value">1917</span>
-              <span id="year-to-value">1953</span>
+              <span id="year-to-value">1956</span>
             </div>
             <div class="range-control">
               <div id="range-active" class="range-active"></div>
-              <input id="year-from" type="range" min="1357" max="2021" value="1917" step="1" aria-label="Начальный год">
-              <input id="year-to" type="range" min="1357" max="2021" value="1953" step="1" aria-label="Конечный год">
+              <input id="year-from" type="range" min="0" max="9" value="2" step="0.001" aria-label="Начальный год">
+              <input id="year-to" type="range" min="0" max="9" value="4.273" step="0.001" aria-label="Конечный год">
             </div>
             <div class="period-scale" aria-label="Исторические периоды">
               <button type="button" data-period-index="0" title="1357—1688" aria-label="Выбрать годы 1357—1688" style="--period-color: #a61f24"></button>
@@ -122,6 +122,6 @@
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     ></script>
-    <script src="./src/app.js?v=20260805-1"></script>
+    <script src="./src/app.js?v=20260814-1"></script>
   </body>
 </html>

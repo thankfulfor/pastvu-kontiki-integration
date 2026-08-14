@@ -44,6 +44,44 @@ const yearFilter = {
   from: 1917,
   to: 1956,
 };
+const periodScaleMax = yearScale.periods.length;
+
+function getPeriodScaleEndYear(periodIndex) {
+  return yearScale.periods[periodIndex + 1]?.from ?? yearScale.max;
+}
+
+function yearToScaleValue(year) {
+  const periodIndex = yearScale.periods.findIndex((period, index) => {
+    const endYear = getPeriodScaleEndYear(index);
+
+    return year >= period.from && year < endYear;
+  });
+
+  if (periodIndex === -1) {
+    return year >= yearScale.max ? periodScaleMax : 0;
+  }
+
+  const period = yearScale.periods[periodIndex];
+  const endYear = getPeriodScaleEndYear(periodIndex);
+  const periodLength = endYear - period.from;
+
+  return periodIndex + (periodLength > 0 ? (year - period.from) / periodLength : 0);
+}
+
+function scaleValueToYear(value) {
+  const scaleValue = Math.min(Math.max(Number(value), 0), periodScaleMax);
+
+  if (scaleValue >= periodScaleMax) {
+    return yearScale.max;
+  }
+
+  const periodIndex = Math.min(Math.floor(scaleValue), yearScale.periods.length - 1);
+  const period = yearScale.periods[periodIndex];
+  const endYear = getPeriodScaleEndYear(periodIndex);
+  const ratio = scaleValue - periodIndex;
+
+  return Math.round(period.from + ratio * (endYear - period.from));
+}
 
 function escapeHtml(value) {
   return String(value)
@@ -638,16 +676,15 @@ function updateRangeUi() {
   const fromValue = document.querySelector('#year-from-value');
   const toValue = document.querySelector('#year-to-value');
   const activeRange = document.querySelector('#range-active');
-  const rangeLength = yearScale.max - yearScale.min;
-  const left = ((yearFilter.from - yearScale.min) / rangeLength) * 100;
-  const right = 100 - ((yearFilter.to - yearScale.min) / rangeLength) * 100;
+  const left = (yearToScaleValue(yearFilter.from) / periodScaleMax) * 100;
+  const right = 100 - (yearToScaleValue(yearFilter.to) / periodScaleMax) * 100;
 
   if (fromInput) {
-    fromInput.value = String(yearFilter.from);
+    fromInput.value = String(yearToScaleValue(yearFilter.from));
   }
 
   if (toInput) {
-    toInput.value = String(yearFilter.to);
+    toInput.value = String(yearToScaleValue(yearFilter.to));
   }
 
   if (fromValue) {
@@ -672,8 +709,8 @@ function handleRangeInput() {
     return;
   }
 
-  let from = Number(fromInput.value);
-  let to = Number(toInput.value);
+  let from = scaleValueToYear(fromInput.value);
+  let to = scaleValueToYear(toInput.value);
 
   if (from > to) {
     [from, to] = [to, from];

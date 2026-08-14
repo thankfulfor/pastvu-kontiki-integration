@@ -268,7 +268,7 @@ dd {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   height: 28px;
-  margin-top: 10px;
+  margin: 10px 9px 0;
   overflow: hidden;
   border-radius: 4px;
 }
@@ -287,7 +287,7 @@ dd {
 }
 
 .period-labels {
-  margin-top: 6px;
+  margin: 6px 9px 0;
   color: #aeb4c0;
   font-size: 11px;
 }
