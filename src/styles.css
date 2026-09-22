@@ -187,6 +187,48 @@ dd {
   margin-bottom: 14px;
 }
 
+.timeline-mode-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.timeline-mode-control label {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.timeline-mode-control input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.timeline-mode-control span {
+  display: block;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #434a55;
+  border-radius: 6px;
+  color: #c8cdd6;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.timeline-mode-control input:checked + span {
+  border-color: #48b7d5;
+  background: #183844;
+  color: #f2f4f7;
+}
+
+.timeline-mode-control input:focus-visible + span {
+  outline: 2px solid #f4f4f5;
+  outline-offset: 2px;
+}
+
 .year-values,
 .period-labels {
   display: flex;
@@ -274,9 +316,23 @@ dd {
 }
 
 .period-scale button {
+  min-width: 0;
+  padding: 0 4px;
   border: 0;
   background: var(--period-color);
+  color: #f8fafc;
   cursor: pointer;
+}
+
+.period-scale button span {
+  display: block;
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+  white-space: nowrap;
 }
 
 .period-scale button:focus-visible {
@@ -292,10 +348,51 @@ dd {
   font-size: 11px;
 }
 
+.period-labels span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
 .year-filter-note {
   margin: 10px 0 0;
   color: #c8cdd6;
   font-size: 14px;
+}
+
+.metro-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.metro-control label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #f2f4f7;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.metro-control input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #0ea5c6;
+}
+
+.metro-control p {
+  margin: 0;
+  color: #aeb4c0;
+  font-size: 13px;
+}
+
+.metro-popup {
+  min-width: 210px;
 }
 
 .scenario-note {
@@ -443,6 +540,10 @@ dd {
   border: 1px solid #3c414a;
   border-radius: 8px;
   background: #15171a;
+}
+
+.basemap-tiles {
+  filter: grayscale(1) invert(1) brightness(0.55) contrast(1.35);
 }
 
 .popup {

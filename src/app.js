@@ -4,6 +4,7 @@ const pastvuImageUrl = 'https://pastvu.com/_p/d/';
 const yandexMapsUrl = 'https://yandex.ru/maps/';
 const fixtureDirectoryUrl = './data/fixtures/old-moscow-periods/';
 const searchIndexUrl = './data/search-index.json';
+const metroDataUrl = './data/metro-history.geojson';
 const yearScale = {
   min: 1357,
   max: 2021,
@@ -25,13 +26,21 @@ const map = L.map('map', {
   scrollWheelZoom: true,
 }).setView([55.751244, 37.618423], 12);
 
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19,
+  className: 'basemap-tiles',
   attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> | Метро: <a href="https://github.com/at8eqeq3/metro">исторические данные</a>',
 }).addTo(map);
 
+map.createPane('metro-lines');
+map.getPane('metro-lines').style.zIndex = '420';
+map.createPane('metro-stations');
+map.getPane('metro-stations').style.zIndex = '430';
+
 const buildingPolygonLayer = L.layerGroup().addTo(map);
+const metroLineLayer = L.layerGroup().addTo(map);
+const metroStationLayer = L.layerGroup().addTo(map);
 const pastvuLayer = L.layerGroup().addTo(map);
 const emptyValue = 'не указано';
 const totalFeatureCount = yearScale.periods.reduce((sum, period) => sum + period.count, 0);
@@ -39,29 +48,110 @@ const featureRecords = [];
 const loadedPeriodIndexes = new Set();
 const loadingPeriodPromises = new Map();
 let searchIndexPromise;
+let metroFeatures = [];
 let renderRequestId = 0;
 const yearFilter = {
   from: 1917,
   to: 1956,
 };
-const periodScaleMax = yearScale.periods.length;
+const timelineScales = {
+  historical: {
+    label: 'Периоды',
+    periods: yearScale.periods.map((period) => ({
+      from: period.from,
+      to: period.to,
+      name: `${period.from}-${period.to}`,
+      color: period.color,
+    })),
+  },
+  executive: {
+    label: 'Исполком / мэры',
+    periods: [
+      { from: 1357, to: 1916, name: 'до 1917', color: '#6b7280' },
+      { from: 1917, to: 1937, name: 'нет данных', color: '#4b5563' },
+      { from: 1938, to: 1939, name: 'А. Ефремов', color: '#d4663f' },
+      { from: 1940, to: 1944, name: 'нет данных', color: '#4b5563' },
+      { from: 1945, to: 1949, name: 'Георгий Попов', color: '#cfc366' },
+      { from: 1950, to: 1956, name: 'М. Яснов', color: '#9fb85f' },
+      { from: 1957, to: 1962, name: 'Н. Дыгай', color: '#5d8758' },
+      { from: 1963, to: 1985, name: 'В. Промыслов', color: '#0f6b68' },
+      { from: 1986, to: 1990, name: 'В. Сайкин', color: '#187ca3' },
+      { from: 1991, to: 1991, name: 'Гавриил Попов', color: '#35a3d1' },
+      { from: 1992, to: 2009, name: 'Ю. Лужков', color: '#8b5cf6' },
+      { from: 2010, to: 2021, name: 'С. Собянин', color: '#14b8a6' },
+    ],
+  },
+  party: {
+    label: 'Горком КПСС',
+    periods: [
+      { from: 1357, to: 1916, name: 'до 1917', color: '#6b7280' },
+      { from: 1917, to: 1948, name: 'нет данных', color: '#4b5563' },
+      { from: 1949, to: 1953, name: 'Н. Хрущев', color: '#cfc366' },
+      { from: 1954, to: 1959, name: 'И. Капитонов', color: '#9fb85f' },
+      { from: 1960, to: 1962, name: 'П. Демичев', color: '#5d8758' },
+      { from: 1963, to: 1967, name: 'Н. Егоричев', color: '#0f6b68' },
+      { from: 1968, to: 1985, name: 'В. Гришин', color: '#187ca3' },
+      { from: 1986, to: 1987, name: 'Л. Сайкин / Б. Ельцин', color: '#35a3d1' },
+      { from: 1988, to: 1988, name: 'переход', color: '#4b5563' },
+      { from: 1989, to: 1991, name: 'Ю. Прокофьев', color: '#8b5cf6' },
+      { from: 1992, to: 2021, name: 'после КПСС', color: '#6b7280' },
+    ],
+  },
+  architects: {
+    label: 'Главные архитекторы',
+    periods: [
+      { from: 1357, to: 1916, name: 'до должности', color: '#6b7280' },
+      { from: 1917, to: 1931, name: 'нет данных', color: '#4b5563' },
+      { from: 1932, to: 1934, name: 'В. Семенов', color: '#d4663f' },
+      { from: 1935, to: 1941, name: 'С. Чернышев', color: '#cfc366' },
+      { from: 1942, to: 1944, name: 'нет данных', color: '#4b5563' },
+      { from: 1945, to: 1949, name: 'Д. Чечулин', color: '#9fb85f' },
+      { from: 1950, to: 1955, name: 'А. Власов', color: '#5d8758' },
+      { from: 1955, to: 1960, name: 'И. Ловейко', color: '#0f6b68' },
+      { from: 1960, to: 1980, name: 'М. Посохин', color: '#187ca3' },
+      { from: 1980, to: 1987, name: 'Г. Макаревич', color: '#35a3d1' },
+      { from: 1987, to: 1996, name: 'Л. Вавакин', color: '#8b5cf6' },
+      { from: 1996, to: 2012, name: 'А. Кузьмин', color: '#14b8a6' },
+      {
+        from: 2012,
+        to: 2021,
+        name: 'С. Кузнецов',
+        color: '#f97316',
+        note: 'занимал должность с августа 2012 до 3 апреля 2026; шкала обрезана периодом данных',
+      },
+    ],
+  },
+};
+let activeTimelineScaleKey = 'historical';
+
+function getActiveTimelineScale() {
+  return timelineScales[activeTimelineScaleKey] ?? timelineScales.historical;
+}
+
+function getTimelineScaleMax() {
+  return getActiveTimelineScale().periods.length;
+}
 
 function getPeriodScaleEndYear(periodIndex) {
-  return yearScale.periods[periodIndex + 1]?.from ?? yearScale.max;
+  const periods = getActiveTimelineScale().periods;
+
+  return periods[periodIndex + 1]?.from ?? yearScale.max;
 }
 
 function yearToScaleValue(year) {
-  const periodIndex = yearScale.periods.findIndex((period, index) => {
+  const periods = getActiveTimelineScale().periods;
+  const scaleMax = getTimelineScaleMax();
+  const periodIndex = periods.findIndex((period, index) => {
     const endYear = getPeriodScaleEndYear(index);
 
     return year >= period.from && year < endYear;
   });
 
   if (periodIndex === -1) {
-    return year >= yearScale.max ? periodScaleMax : 0;
+    return year >= yearScale.max ? scaleMax : 0;
   }
 
-  const period = yearScale.periods[periodIndex];
+  const period = periods[periodIndex];
   const endYear = getPeriodScaleEndYear(periodIndex);
   const periodLength = endYear - period.from;
 
@@ -69,14 +159,16 @@ function yearToScaleValue(year) {
 }
 
 function scaleValueToYear(value) {
-  const scaleValue = Math.min(Math.max(Number(value), 0), periodScaleMax);
+  const periods = getActiveTimelineScale().periods;
+  const scaleMax = getTimelineScaleMax();
+  const scaleValue = Math.min(Math.max(Number(value), 0), scaleMax);
 
-  if (scaleValue >= periodScaleMax) {
+  if (scaleValue >= scaleMax) {
     return yearScale.max;
   }
 
-  const periodIndex = Math.min(Math.floor(scaleValue), yearScale.periods.length - 1);
-  const period = yearScale.periods[periodIndex];
+  const periodIndex = Math.min(Math.floor(scaleValue), periods.length - 1);
+  const period = periods[periodIndex];
   const endYear = getPeriodScaleEndYear(periodIndex);
   const ratio = scaleValue - periodIndex;
 
@@ -359,6 +451,146 @@ function isFeatureVisible(feature) {
   return year >= yearFilter.from && year <= yearFilter.to;
 }
 
+function metroPeriodOverlaps(period) {
+  const since = Number(period.since) || 1935;
+  const to = period.to ? Number(period.to) : Number.POSITIVE_INFINITY;
+
+  return since <= yearFilter.to && to >= yearFilter.from;
+}
+
+function metroPeriodIncludesYear(period, year) {
+  const since = Number(period.since) || 1935;
+  const to = period.to ? Number(period.to) : Number.POSITIVE_INFINITY;
+
+  return since <= year && to >= year;
+}
+
+function metroFeatureIsVisible(properties, bindToPeriod) {
+  const periodMatches = bindToPeriod
+    ? metroPeriodOverlaps
+    : (period) => metroPeriodIncludesYear(period, yearScale.max);
+
+  return properties.periods?.length
+    ? properties.periods.some(periodMatches)
+    : periodMatches(properties);
+}
+
+function getMetroStationColor(properties, bindToPeriod) {
+  const membership = properties.lines?.find((period) => (
+    bindToPeriod
+      ? metroPeriodOverlaps(period)
+      : metroPeriodIncludesYear(period, yearScale.max)
+  )) ?? properties.lines?.[0];
+
+  return membership?.color ?? '#f4f4f5';
+}
+
+function updateMetroStatus(sectionCount, stationCount, bindToPeriod, message = '') {
+  const status = document.querySelector('#metro-status');
+
+  if (!status) {
+    return;
+  }
+
+  const period = bindToPeriod ? `${yearFilter.from}—${yearFilter.to}` : String(yearScale.max);
+
+  status.textContent = message || `Метро (${period}): ${stationCount} станций, ${sectionCount} участков.`;
+}
+
+function renderMetro() {
+  const toggle = document.querySelector('#metro-toggle');
+  const bindToPeriod = Boolean(toggle?.checked);
+
+  metroLineLayer.clearLayers();
+  metroStationLayer.clearLayers();
+
+  if (!metroFeatures.length) {
+    updateMetroStatus(0, 0, bindToPeriod, 'Загружаю метро…');
+    return;
+  }
+
+  let sectionCount = 0;
+  let stationCount = 0;
+
+  metroFeatures.forEach((feature) => {
+    const properties = feature.properties ?? {};
+
+    if (!metroFeatureIsVisible(properties, bindToPeriod)) {
+      return;
+    }
+
+    if (properties.kind === 'section') {
+      L.geoJSON(feature, {
+        pane: 'metro-lines',
+        interactive: false,
+        style: {
+          color: properties.color,
+          weight: 4,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round',
+        },
+      }).addTo(metroLineLayer);
+      sectionCount += 1;
+      return;
+    }
+
+    if (properties.kind === 'station') {
+      const [longitude, latitude] = feature.geometry.coordinates;
+      const popupPeriod = properties.periods
+        .map((period) => (period.to ? `${period.since}—${period.to}` : `с ${period.since}`))
+        .join(', ');
+
+      L.circleMarker([latitude, longitude], {
+        pane: 'metro-stations',
+        radius: 5,
+        color: getMetroStationColor(properties, bindToPeriod),
+        weight: 3,
+        fillColor: '#f4f4f5',
+        fillOpacity: 1,
+      })
+        .bindTooltip(properties.name, { direction: 'top', offset: [0, -4] })
+        .bindPopup(`
+          <article class="popup metro-popup">
+            <h3>${escapeHtml(properties.name)}</h3>
+            <dl>
+              <div>
+                <dt>Работа станции</dt>
+                <dd>${popupPeriod}</dd>
+              </div>
+            </dl>
+          </article>
+        `)
+        .addTo(metroStationLayer);
+      stationCount += 1;
+    }
+  });
+
+  updateMetroStatus(sectionCount, stationCount, bindToPeriod);
+}
+
+async function loadMetroData() {
+  try {
+    const response = await fetch(metroDataUrl);
+
+    if (!response.ok) {
+      throw new Error(`Не удалось загрузить метро: ${response.status}`);
+    }
+
+    const geojson = await response.json();
+
+    metroFeatures = geojson.features ?? [];
+    renderMetro();
+  } catch (error) {
+    updateMetroStatus(0, 0, false, 'Не удалось загрузить слой метро.');
+    console.error(error);
+  }
+}
+
+function setupMetroToggle() {
+  document.querySelector('#metro-toggle')?.addEventListener('change', renderMetro);
+}
+
 function buildPhotoPopup(photo) {
   const title = formatValue(photo.title);
   const year = formatYear(photo.year, photo.year2);
@@ -635,6 +867,8 @@ function renderLoadedBuildings() {
 async function renderBuildings({ fitBounds = false } = {}) {
   const requestId = ++renderRequestId;
 
+  renderMetro();
+
   try {
     await ensureCurrentPeriodsLoaded();
 
@@ -676,14 +910,17 @@ function updateRangeUi() {
   const fromValue = document.querySelector('#year-from-value');
   const toValue = document.querySelector('#year-to-value');
   const activeRange = document.querySelector('#range-active');
-  const left = (yearToScaleValue(yearFilter.from) / periodScaleMax) * 100;
-  const right = 100 - (yearToScaleValue(yearFilter.to) / periodScaleMax) * 100;
+  const scaleMax = getTimelineScaleMax();
+  const left = (yearToScaleValue(yearFilter.from) / scaleMax) * 100;
+  const right = 100 - (yearToScaleValue(yearFilter.to) / scaleMax) * 100;
 
   if (fromInput) {
+    fromInput.max = String(scaleMax);
     fromInput.value = String(yearToScaleValue(yearFilter.from));
   }
 
   if (toInput) {
+    toInput.max = String(scaleMax);
     toInput.value = String(yearToScaleValue(yearFilter.to));
   }
 
@@ -698,6 +935,42 @@ function updateRangeUi() {
   if (activeRange) {
     activeRange.style.left = `${left}%`;
     activeRange.style.right = `${right}%`;
+  }
+}
+
+function renderTimelineScale() {
+  const periodScale = document.querySelector('#period-scale');
+  const periodLabels = document.querySelector('#period-labels');
+  const scale = getActiveTimelineScale();
+
+  if (periodScale) {
+    periodScale.style.gridTemplateColumns = `repeat(${scale.periods.length}, 1fr)`;
+    periodScale.setAttribute('aria-label', scale.label);
+    periodScale.innerHTML = scale.periods
+      .map(
+        (period, index) => {
+          const title = period.note
+            ? `${period.name}: ${period.from}-${period.to} (${period.note})`
+            : `${period.name}: ${period.from}-${period.to}`;
+          const visibleName = activeTimelineScaleKey === 'historical'
+            ? ''
+            : `<span>${escapeHtml(period.name)}</span>`;
+
+          return `<button type="button" data-period-index="${index}" title="${escapeHtml(title)}" aria-label="Выбрать годы ${period.from}-${period.to}: ${escapeHtml(period.name)}" style="--period-color: ${period.color}">
+          ${visibleName}
+        </button>`;
+        },
+      )
+      .join('');
+  }
+
+  if (periodLabels) {
+    const labelYears = [
+      scale.periods[0]?.from,
+      ...scale.periods.slice(1).map((period) => period.from),
+      yearScale.max,
+    ].filter((year) => year !== undefined);
+    periodLabels.innerHTML = labelYears.map((year) => `<span>${year}</span>`).join('');
   }
 }
 
@@ -734,13 +1007,24 @@ function applyYearPeriod(period) {
 }
 
 function setupPeriodFilter() {
-  document.querySelectorAll('[data-period-index]').forEach((periodNode) => {
-    periodNode.addEventListener('click', () => {
-      const period = yearScale.periods[Number(periodNode.dataset.periodIndex)];
+  const periodScale = document.querySelector('#period-scale');
 
-      if (period) {
-        applyYearPeriod(period);
-      }
+  periodScale?.addEventListener('click', (event) => {
+    const periodNode = event.target.closest('[data-period-index]');
+    const period = getActiveTimelineScale().periods[Number(periodNode?.dataset.periodIndex)];
+
+    if (period) {
+      applyYearPeriod(period);
+    }
+  });
+}
+
+function setupTimelineScaleMode() {
+  document.querySelectorAll('[name="timeline-scale"]').forEach((input) => {
+    input.addEventListener('change', () => {
+      activeTimelineScaleKey = input.value;
+      renderTimelineScale();
+      updateRangeUi();
     });
   });
 }
@@ -751,7 +1035,9 @@ function setupYearFilter() {
 
   fromInput?.addEventListener('input', handleRangeInput);
   toInput?.addEventListener('input', handleRangeInput);
+  renderTimelineScale();
   setupPeriodFilter();
+  setupTimelineScaleMode();
   updateRangeUi();
 }
 
@@ -1001,4 +1287,6 @@ function setupPlaceSearch() {
 setCount(totalFeatureCount);
 setupYearFilter();
 setupPlaceSearch();
+setupMetroToggle();
+loadMetroData();
 renderBuildings({ fitBounds: true });

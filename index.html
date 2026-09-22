@@ -8,7 +8,7 @@
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     >
-    <link rel="stylesheet" href="./src/styles.css">
+    <link rel="stylesheet" href="./src/styles.css?v=20260922-2">
   </head>
   <body>
     <main class="layout">
@@ -31,6 +31,24 @@
 
           <section class="year-filter" aria-labelledby="year-filter-title">
             <h2 id="year-filter-title">Годы постройки зданий</h2>
+            <div class="timeline-mode-control" aria-label="Разбиение шкалы">
+              <label>
+                <input type="radio" name="timeline-scale" value="historical" checked>
+                <span>Периоды</span>
+              </label>
+              <label>
+                <input type="radio" name="timeline-scale" value="executive">
+                <span>Исполком / мэры</span>
+              </label>
+              <label>
+                <input type="radio" name="timeline-scale" value="party">
+                <span>Горком КПСС</span>
+              </label>
+              <label>
+                <input type="radio" name="timeline-scale" value="architects">
+                <span>Главные архитекторы</span>
+              </label>
+            </div>
             <div class="year-values">
               <span id="year-from-value">1917</span>
               <span id="year-to-value">1956</span>
@@ -40,32 +58,18 @@
               <input id="year-from" type="range" min="0" max="9" value="2" step="0.001" aria-label="Начальный год">
               <input id="year-to" type="range" min="0" max="9" value="4.273" step="0.001" aria-label="Конечный год">
             </div>
-            <div class="period-scale" aria-label="Исторические периоды">
-              <button type="button" data-period-index="0" title="1357—1688" aria-label="Выбрать годы 1357—1688" style="--period-color: #a61f24"></button>
-              <button type="button" data-period-index="1" title="1689—1916" aria-label="Выбрать годы 1689—1916" style="--period-color: #bd3f3d"></button>
-              <button type="button" data-period-index="2" title="1917—1923" aria-label="Выбрать годы 1917—1923" style="--period-color: #d4663f"></button>
-              <button type="button" data-period-index="3" title="1924—1952" aria-label="Выбрать годы 1924—1952" style="--period-color: #f59a2f"></button>
-              <button type="button" data-period-index="4" title="1953—1963" aria-label="Выбрать годы 1953—1963" style="--period-color: #cfc366"></button>
-              <button type="button" data-period-index="5" title="1964—1981" aria-label="Выбрать годы 1964—1981" style="--period-color: #5d8758"></button>
-              <button type="button" data-period-index="6" title="1982—1990" aria-label="Выбрать годы 1982—1990" style="--period-color: #0f6b68"></button>
-              <button type="button" data-period-index="7" title="1991—2009" aria-label="Выбрать годы 1991—2009" style="--period-color: #187ca3"></button>
-              <button type="button" data-period-index="8" title="2010—2021" aria-label="Выбрать годы 2010—2021" style="--period-color: #35a3d1"></button>
-            </div>
-            <div class="period-labels" aria-hidden="true">
-              <span>1357</span>
-              <span>1689</span>
-              <span>1917</span>
-              <span>1924</span>
-              <span>1953</span>
-              <span>1964</span>
-              <span>1982</span>
-              <span>1991</span>
-              <span>2010</span>
-              <span>2021</span>
-            </div>
+            <div id="period-scale" class="period-scale" aria-label="Исторические периоды"></div>
+            <div id="period-labels" class="period-labels" aria-hidden="true"></div>
             <p class="year-filter-note">
               На карте показано объектов: <span id="visible-feature-count">0</span>.
             </p>
+            <div class="metro-control">
+              <label>
+                <input id="metro-toggle" type="checkbox">
+                <span>Привязывать метро к периоду времени</span>
+              </label>
+              <p id="metro-status" aria-live="polite">Загружаю метро…</p>
+            </div>
             <!-- <p class="year-filter-note">
               Данные загружаются по периодам шкалы.
             </p> -->
@@ -122,6 +126,6 @@
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     ></script>
-    <script src="./src/app.js?v=20260814-1"></script>
+    <script src="./src/app.js?v=20260922-4"></script>
   </body>
 </html>
