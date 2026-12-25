@@ -957,11 +957,13 @@ function updateRangeUi() {
   }
 
   if (fromValue) {
-    fromValue.textContent = String(yearFilter.from);
+    fromValue.value = String(yearFilter.from);
+    fromInput.setAttribute('aria-valuetext', fromValue.value);
   }
 
   if (toValue) {
-    toValue.textContent = String(yearFilter.to);
+    toValue.value = String(yearFilter.to);
+    toInput.setAttribute('aria-valuetext', toValue.value);
   }
 
   if (activeRange) {
@@ -1006,27 +1008,52 @@ function renderTimelineScale() {
   }
 }
 
-function handleRangeInput() {
-  const fromInput = document.querySelector('#year-from');
-  const toInput = document.querySelector('#year-to');
+function setYearBoundary(key, year) {
+  const min = key === 'from' ? yearScale.min : yearFilter.from;
+  const max = key === 'to' ? yearScale.max : yearFilter.to;
+  const next = Math.max(min, Math.min(max, year));
+  if (next === yearFilter[key]) return updateRangeUi();
+  applyYearPeriod({ ...yearFilter, [key]: next });
+}
 
-  if (!fromInput || !toInput) {
-    return;
+function setupRangePointer() {
+  const control = document.querySelector('.range-control');
+  const track = control.querySelector('.range-track');
+  let drag;
+
+  control.addEventListener('pointerdown', (event) => {
+    if (drag || !event.isPrimary || event.button !== 0) return;
+    const { left, width } = track.getBoundingClientRect();
+    const unit = width / getTimelineScaleMax();
+    const from = left + yearToScaleValue(yearFilter.from) * unit;
+    const to = left + yearToScaleValue(yearFilter.to) * unit;
+    const start = event.clientX;
+    drag = { id: event.pointerId, start, left, unit, from, to };
+    control.setPointerCapture(event.pointerId);
+  });
+
+  function move(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { start, left, unit, from, to } = drag;
+    const dx = event.clientX - start;
+    if (!drag.key) {
+      const tap = Math.abs(dx) < 4;
+      if (tap && event.type !== 'pointerup') return;
+      const overlap = Math.abs(start - from) <= 24 && Math.abs(start - to) <= 24;
+      const useFrom = overlap && !tap ? dx < 0 : start < (from + to) / 2;
+      drag.key = useFrom ? 'from' : 'to';
+      const offset = start - (useFrom ? from : to);
+      drag.offset = !tap && Math.abs(offset) <= 24 ? offset : 0;
+    }
+    const position = (event.clientX - drag.offset - left) / unit;
+    setYearBoundary(drag.key, scaleValueToYear(position));
   }
 
-  let from = scaleValueToYear(fromInput.value);
-  let to = scaleValueToYear(toInput.value);
-
-  if (from > to) {
-    [from, to] = [to, from];
-  }
-
-  yearFilter.from = from;
-  yearFilter.to = to;
-  updateRangeUi();
-  setSelectedObject(null);
-  setPastvuStatus('Выберите объект в выбранном диапазоне годов.');
-  renderBuildings();
+  control.addEventListener('pointermove', move);
+  control.addEventListener('pointerup', move);
+  control.addEventListener('lostpointercapture', (event) => {
+    if (drag?.id === event.pointerId) drag = null;
+  });
 }
 
 function applyYearPeriod(period) {
@@ -1062,11 +1089,27 @@ function setupTimelineScaleMode() {
 }
 
 function setupYearFilter() {
-  const fromInput = document.querySelector('#year-from');
-  const toInput = document.querySelector('#year-to');
-
-  fromInput?.addEventListener('input', handleRangeInput);
-  toInput?.addEventListener('input', handleRangeInput);
+  for (const key of ['from', 'to']) {
+    const slider = document.querySelector('#year-' + key);
+    const field = document.querySelector('#year-' + key + '-value');
+    slider.addEventListener('input', () => setYearBoundary(key, scaleValueToYear(slider.value)));
+    slider.addEventListener('keydown', (event) => {
+      const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      setYearBoundary(key, yearFilter[key] + step);
+    });
+    field.addEventListener('focus', () => field.select());
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') field.value = String(yearFilter[key]);
+      if (event.key === 'Enter' || event.key === 'Escape') field.blur();
+    });
+    field.addEventListener('blur', () => {
+      if (/^\d{4}$/.test(field.value)) setYearBoundary(key, Number(field.value));
+      else updateRangeUi();
+    });
+  }
+  setupRangePointer();
   renderTimelineScale();
   setupPeriodFilter();
   setupTimelineScaleMode();

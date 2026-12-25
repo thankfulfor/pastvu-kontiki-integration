@@ -241,36 +241,47 @@ dd {
   line-height: 1;
 }
 
+.year-values input {
+  width: 6ch;
+  height: 48px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  text-align: center;
+  border: 0;
+  border-bottom: 1px dashed #858d99;
+}
+
 .range-control {
   position: relative;
-  height: 44px;
-  margin: 10px 9px 4px;
+  height: 48px;
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+  user-select: none;
 }
 
-.range-control::before,
+.range-track,
 .range-active {
   position: absolute;
-  top: 20px;
-  right: 0;
-  left: 0;
+  inset: 21px 24px auto;
   height: 6px;
   border-radius: 999px;
-  content: "";
 }
 
-.range-control::before {
+.range-track {
   background: #48505d;
 }
 
 .range-active {
+  inset: 0;
   background: #0ea5c6;
 }
 
 .range-control input {
   position: absolute;
-  top: 4px;
-  left: -9px;
-  width: calc(100% + 18px);
+  top: 6px;
+  left: 12px;
+  width: calc(100% - 24px);
   height: 36px;
   margin: 0;
   background: transparent;
@@ -286,7 +297,7 @@ dd {
   background: #f4f4f5;
   box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
   cursor: pointer;
-  pointer-events: auto;
+  pointer-events: none;
   appearance: none;
 }
 
@@ -298,7 +309,7 @@ dd {
   background: #f4f4f5;
   box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
   cursor: pointer;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .range-control input::-webkit-slider-runnable-track,
@@ -310,7 +321,7 @@ dd {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
   height: 28px;
-  margin: 10px 9px 0;
+  margin: 10px 24px 0;
   overflow: hidden;
   border-radius: 4px;
 }

@@ -8,7 +8,7 @@
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     >
-    <link rel="stylesheet" href="./src/styles.css?v=20260922-2">
+    <link rel="stylesheet" href="./src/styles.css?v=20261215-2">
   </head>
   <body>
     <main class="layout">
@@ -50,11 +50,11 @@
               </label>
             </div>
             <div class="year-values">
-              <span id="year-from-value">1917</span>
-              <span id="year-to-value">1956</span>
+              <input id="year-from-value" value="1917" inputmode="numeric" maxlength="4" aria-label="Год от" enterkeyhint="done">
+              <input id="year-to-value" value="1956" inputmode="numeric" maxlength="4" aria-label="Год до" enterkeyhint="done">
             </div>
             <div class="range-control">
-              <div id="range-active" class="range-active"></div>
+              <div class="range-track"><div id="range-active" class="range-active"></div></div>
               <input id="year-from" type="range" min="0" max="9" value="2" step="0.001" aria-label="Начальный год">
               <input id="year-to" type="range" min="0" max="9" value="4.273" step="0.001" aria-label="Конечный год">
             </div>
@@ -126,6 +126,6 @@
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     ></script>
-    <script src="./src/app.js?v=20261215-1"></script>
+    <script src="./src/app.js?v=20261215-2"></script>
   </body>
 </html>
