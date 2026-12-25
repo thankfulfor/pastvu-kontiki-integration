@@ -4,7 +4,7 @@ const pastvuImageUrl = 'https://pastvu.com/_p/d/';
 const yandexMapsUrl = 'https://yandex.ru/maps/';
 const fixtureDirectoryUrl = './data/fixtures/old-moscow-periods/';
 const searchIndexUrl = './data/search-index.json';
-const metroDataUrl = './data/metro-history.geojson';
+const metroDataUrl = './data/metro-history.geojson?v=20261215-1';
 const yearScale = {
   min: 1357,
   max: 2021,
@@ -49,6 +49,7 @@ const loadedPeriodIndexes = new Set();
 const loadingPeriodPromises = new Map();
 let searchIndexPromise;
 let metroFeatures = [];
+let metroReferenceYear = yearScale.max;
 let renderRequestId = 0;
 const yearFilter = {
   from: 1917,
@@ -468,7 +469,7 @@ function metroPeriodIncludesYear(period, year) {
 function metroFeatureIsVisible(properties, bindToPeriod) {
   const periodMatches = bindToPeriod
     ? metroPeriodOverlaps
-    : (period) => metroPeriodIncludesYear(period, yearScale.max);
+    : (period) => metroPeriodIncludesYear(period, metroReferenceYear);
 
   return properties.periods?.length
     ? properties.periods.some(periodMatches)
@@ -476,13 +477,41 @@ function metroFeatureIsVisible(properties, bindToPeriod) {
 }
 
 function getMetroStationColor(properties, bindToPeriod) {
-  const membership = properties.lines?.find((period) => (
-    bindToPeriod
-      ? metroPeriodOverlaps(period)
-      : metroPeriodIncludesYear(period, yearScale.max)
-  )) ?? properties.lines?.[0];
+  const membership = properties.lines
+    ?.filter((period) => (
+      bindToPeriod
+        ? metroPeriodOverlaps(period)
+        : metroPeriodIncludesYear(period, metroReferenceYear)
+    ))
+    .sort((left, right) => Number(right.since) - Number(left.since))[0] ?? properties.lines?.[0];
 
   return membership?.color ?? '#f4f4f5';
+}
+
+function getMetroSymbolSizes(zoom = map.getZoom()) {
+  if (zoom <= 9) {
+    return { lineWeight: 1.5, stationRadius: 2, stationWeight: 1 };
+  }
+
+  if (zoom === 10) {
+    return { lineWeight: 2, stationRadius: 3, stationWeight: 1.5 };
+  }
+
+  if (zoom === 11) {
+    return { lineWeight: 3, stationRadius: 4, stationWeight: 2 };
+  }
+
+  return { lineWeight: 4, stationRadius: 5, stationWeight: 3 };
+}
+
+function updateMetroSymbolSizes() {
+  const { lineWeight, stationRadius, stationWeight } = getMetroSymbolSizes();
+
+  metroLineLayer.eachLayer((layer) => layer.setStyle({ weight: lineWeight }));
+  metroStationLayer.eachLayer((layer) => {
+    layer.setRadius(stationRadius);
+    layer.setStyle({ weight: stationWeight });
+  });
 }
 
 function updateMetroStatus(sectionCount, stationCount, bindToPeriod, message = '') {
@@ -492,7 +521,7 @@ function updateMetroStatus(sectionCount, stationCount, bindToPeriod, message = '
     return;
   }
 
-  const period = bindToPeriod ? `${yearFilter.from}—${yearFilter.to}` : String(yearScale.max);
+  const period = bindToPeriod ? `${yearFilter.from}—${yearFilter.to}` : String(metroReferenceYear);
 
   status.textContent = message || `Метро (${period}): ${stationCount} станций, ${sectionCount} участков.`;
 }
@@ -500,6 +529,7 @@ function updateMetroStatus(sectionCount, stationCount, bindToPeriod, message = '
 function renderMetro() {
   const toggle = document.querySelector('#metro-toggle');
   const bindToPeriod = Boolean(toggle?.checked);
+  const { lineWeight, stationRadius, stationWeight } = getMetroSymbolSizes();
 
   metroLineLayer.clearLayers();
   metroStationLayer.clearLayers();
@@ -525,7 +555,7 @@ function renderMetro() {
         interactive: false,
         style: {
           color: properties.color,
-          weight: 4,
+          weight: lineWeight,
           opacity: 0.9,
           lineCap: 'round',
           lineJoin: 'round',
@@ -543,9 +573,9 @@ function renderMetro() {
 
       L.circleMarker([latitude, longitude], {
         pane: 'metro-stations',
-        radius: 5,
+        radius: stationRadius,
         color: getMetroStationColor(properties, bindToPeriod),
-        weight: 3,
+        weight: stationWeight,
         fillColor: '#f4f4f5',
         fillOpacity: 1,
       })
@@ -579,6 +609,7 @@ async function loadMetroData() {
 
     const geojson = await response.json();
 
+    metroReferenceYear = Number(geojson.metadata?.end_year) || yearScale.max;
     metroFeatures = geojson.features ?? [];
     renderMetro();
   } catch (error) {
@@ -589,6 +620,7 @@ async function loadMetroData() {
 
 function setupMetroToggle() {
   document.querySelector('#metro-toggle')?.addEventListener('change', renderMetro);
+  map.on('zoomend', updateMetroSymbolSizes);
 }
 
 function buildPhotoPopup(photo) {
